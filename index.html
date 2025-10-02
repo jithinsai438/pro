@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="cupcake">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Will it Rain on My Parade?</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.10.1/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.5s ease;
+            overflow: hidden; /* Hide scrollbars caused by animations */
+        }
+        .centered-container {
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* --- Weather Animation Styles --- */
+        .weather-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            transition: background-color 0.5s ease;
+        }
+
+        /* Sunny Animation */
+        .sunny { background: linear-gradient(to top, #90caf9, #047afb); }
+        .sun {
+            position: absolute;
+            top: 10%;
+            left: 15%;
+            width: 120px;
+            height: 120px;
+            background: #FFDE00;
+            border-radius: 50%;
+            box-shadow: 0 0 40px #FFDE00;
+            animation: spin 20s linear infinite;
+        }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* Cloudy Animation */
+        .cloudy { background: linear-gradient(to top, #bdc3c7, #2c3e50); }
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.8;
+            animation: move-cloud 25s linear infinite;
+        }
+        .cloud.one { top: 20%; left: -20%; width: 200px; height: 60px; }
+        .cloud.two { top: 40%; left: -30%; width: 300px; height: 90px; animation-duration: 35s; }
+        .cloud.three { top: 60%; left: -25%; width: 250px; height: 75px; animation-duration: 30s; }
+        @keyframes move-cloud { from { left: -30%; } to { left: 110%; } }
+        
+        /* Night Animation */
+        .night { background: linear-gradient(to top, #2c3e50, #0f2027); }
+        .moon {
+            position: absolute;
+            top: 15%;
+            right: 15%;
+            width: 100px;
+            height: 100px;
+            background: #f4f4f4;
+            border-radius: 50%;
+            box-shadow: 0 0 20px #f4f4f4, 0 0 40px #f4f4f4;
+        }
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 2s infinite alternate;
+        }
+        @keyframes twinkle { from { opacity: 0.5; } to { opacity: 1; transform: scale(1.2); } }
+
+
+        /* Rainy & Thunderstorm Animation */
+        .rainy, .rainy-night { background: linear-gradient(to top, #304352, #d7d2cc); }
+        .raindrop {
+            position: absolute;
+            bottom: 100%;
+            width: 1px;
+            height: 50px;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0.4));
+            animation: fall 1s linear infinite;
+        }
+        @keyframes fall {
+            to { transform: translateY(110vh); }
+        }
+        .lightning {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            opacity: 0;
+            animation: flash 5s linear infinite;
+            animation-delay: 2s;
+        }
+        @keyframes flash {
+            0%, 100% { opacity: 0; }
+            1%, 4% { opacity: 1; }
+            2%, 5% { opacity: 0; }
+            3%, 6% { opacity: 1; }
+            7% { opacity: 0; }
+        }
+
+
+        /* Chatbot Styles */
+        #chat-widget {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 1000;
+        }
+        #chat-popup {
+            position: fixed;
+            bottom: 7rem;
+            right: 2rem;
+            width: 350px;
+            height: 500px;
+            transition: transform 0.3s ease-out, opacity 0.3s ease-out;
+            transform-origin: bottom right;
+        }
+        #chat-popup.hidden {
+            transform: scale(0);
+            opacity: 0;
+        }
+        #mic-btn.listening {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0, 117, 255, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 117, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 117, 255, 0); }
+        }
+    </style>
+</head>
+<body class="bg-base-100">
+
+    <!-- Animated Background Container -->
+    <div id="weather-animation-bg" class="weather-background sunny">
+        <!-- Sun element for sunny weather -->
+        <div class="sun"></div>
+    </div>
+
+    <!-- Main Application UI -->
+    <div class="centered-container">
+        <div class="card w-full max-w-2xl bg-base-200/80 shadow-xl backdrop-blur-sm">
+            <div class="card-body p-8 sm:p-12 items-center text-center relative">
+                <label class="swap swap-rotate absolute top-4 right-4 z-20">
+                    <input type="checkbox" id="theme-toggle" />
+                    <svg class="swap-on fill-current w-7 h-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5.64,17l-.71.71a1,1,0,0,0,0,1.41,1,1,0,0,0,1.41,0l.71-.71A1,1,0,0,0,5.64,17ZM5,12a1,1,0,0,0-1-1H3a1,1,0,0,0,0,2H4A1,1,0,0,0,5,12Zm7-7a1,1,0,0,0,1-1V3a1,1,0,0,0-2,0V4A1,1,0,0,0,12,5ZM5.64,7.05a1,1,0,0,0,.7.29,1,1,0,0,0,.71-.29l.71-.71a1,1,0,0,0-1.41-1.41l-.71.71A1,1,0,0,0,5.64,7.05ZM18.36,17A1,1,0,0,0,17,18.36l.71.71a1,1,0,0,0,1.41,0,1,1,0,0,0,0-1.41ZM20,12a1,1,0,0,0-1-1H18a1,1,0,0,0,0,2h1A1,1,0,0,0,20,12ZM17,5.64a1,1,0,0,0-.71-.29,1,1,0,0,0-.7.29l-.71.71a1,1,0,1,0,1.41,1.41l.71-.71A1,1,0,0,0,17,5.64ZM12,15a3,3,0,1,0-3-3A3,3,0,0,0,12,15Zm0,2a5,5,0,1,0-5-5A5,5,0,0,0,12,17Z"/></svg>
+                    <svg class="swap-off fill-current w-7 h-7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21.64,13a1,1,0,0,0-1.05-.14,8.05,8.05,0,0,1-3.37.73A8.15,8.15,0,0,1,9.08,5.49a8.59,8.59,0,0,1,.25-2A1,1,0,0,0,8,2.36,10.14,10.14,0,1,0,22,14.05,1,1,0,0,0,21.64,13Zm-9.5,6.69A8.14,8.14,0,0,1,7.08,5.22a10.14,10.14,0,0,0,9.57,9.57A8.14,8.14,0,0,1,12.14,19.69Z"/></svg>
+                </label>
+                <div id="status" class="text-base-content/70 mb-4">Getting your location...</div>
+                <div id="main-content" class="space-y-6 w-full hidden">
+                    <h1 class="text-3xl md:text-4xl font-bold text-base-content">Will it Rain on My Parade?</h1>
+                    <div id="location-section" class="space-y-4">
+                        <div id="location-display-container" class="flex items-center justify-center gap-2">
+                            <p id="location-display" class="text-xl font-medium text-primary rounded-lg p-2 bg-primary/10"></p>
+                            <button id="change-location-btn" class="btn btn-xs btn-ghost">Change</button>
+                        </div>
+                        <div id="manual-location-input" class="space-y-2 hidden">
+                            <p class="text-base-content/80">Please enter your city:</p>
+                            <input type="text" id="city-input" placeholder="e.g. New York" class="input input-bordered w-full">
+                            <button id="set-location-btn" class="btn btn-primary w-full">Set Location</button>
+                        </div>
+                    </div>
+                     <div id="sun-times-section" class="flex justify-around w-full mt-2 text-base-content/80 hidden">
+                        <p><strong>Sunrise:</strong> <span id="sunrise-time" class="font-semibold text-secondary">--:--</span></p>
+                        <p><strong>Sunset:</strong> <span id="sunset-time" class="font-semibold text-secondary">--:--</span></p>
+                    </div>
+                    <div id="date-section" class="space-y-4 hidden">
+                        <p class="text-base-content/80">Select a date for your event:</p>
+                        <input type="date" id="event-date" class="input input-bordered w-full text-center text-lg">
+                    </div>
+                    <div id="results-section" class="space-y-4 hidden">
+                        <p id="results-text" class="text-2xl font-semibold"></p>
+                        <div id="results-icon" class="text-6xl mx-auto w-20 h-20 flex items-center justify-center"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chatbot UI -->
+    <div id="chat-widget">
+        <button id="chat-open-btn" class="btn btn-primary btn-circle shadow-lg">
+             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+        </button>
+        <div id="chat-popup" class="card bg-base-100 shadow-xl hidden">
+            <div class="card-body flex flex-col h-full">
+                <div class="flex justify-between items-center mb-4 flex-shrink-0">
+                    <h2 class="card-title">Weather Assistant</h2>
+                    <button id="chat-close-btn" class="btn btn-sm btn-circle">✕</button>
+                </div>
+                <div id="chat-messages" class="flex-grow overflow-y-auto pr-2 space-y-4 bg-base-200 p-4 rounded-lg">
+                    <!-- Chat messages will appear here -->
+                </div>
+                <div class="mt-4 flex gap-2 flex-shrink-0">
+                    <input type="text" id="chat-input" placeholder="Ask a question..." class="input input-bordered w-full" />
+                    <button id="chat-send-btn" class="btn btn-primary">Send</button>
+                    <button id="mic-btn" class="btn btn-secondary btn-circle">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3> 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" /></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- CONFIGURATION ---
+            const API_BASE_URL = 'http://localhost:3000';
+
+            // --- THEME SWITCHER ---
+            const themeToggle = document.getElementById('theme-toggle');
+            const htmlElement = document.documentElement;
+            const lightTheme = 'cupcake'; 
+            const darkTheme = 'dracula';
+            const setTheme = (theme) => {
+                htmlElement.setAttribute('data-theme', theme);
+                localStorage.setItem('theme', theme);
+                themeToggle.checked = theme === darkTheme;
+            };
+            themeToggle.addEventListener('change', () => setTheme(themeToggle.checked ? darkTheme : lightTheme));
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            setTheme(savedTheme || (prefersDark ? darkTheme : lightTheme));
+            
+            // --- WEATHER ANIMATION ---
+            const animationBg = document.getElementById('weather-animation-bg');
+            let currentSunTimes = { sunrise: null, sunset: null };
+
+            const setWeatherAnimation = (condition) => {
+                animationBg.innerHTML = ''; // Clear previous animations
+                
+                const now = new Date();
+                const sunrise = currentSunTimes.sunrise ? new Date(currentSunTimes.sunrise) : null;
+                const sunset = currentSunTimes.sunset ? new Date(currentSunTimes.sunset) : null;
+                
+                const isDay = sunrise && sunset && now >= sunrise && now < sunset;
+
+                if (isDay) {
+                     animationBg.className = `weather-background ${condition}`;
+                     if (condition === 'sunny') {
+                        const sun = document.createElement('div');
+                        sun.className = 'sun';
+                        animationBg.appendChild(sun);
+                     } else if (condition === 'cloudy') {
+                        ['one', 'two', 'three'].forEach(c => {
+                            const cloud = document.createElement('div');
+                            cloud.className = `cloud ${c}`;
+                            animationBg.appendChild(cloud);
+                        });
+                     }
+                } else { // It's night
+                    animationBg.className = 'weather-background night';
+                     if (condition !== 'rainy') { // Add night elements if not raining
+                        const moon = document.createElement('div');
+                        moon.className = 'moon';
+                        animationBg.appendChild(moon);
+                        for(let i = 0; i < 50; i++) {
+                            const star = document.createElement('div');
+                            star.className = 'star';
+                            star.style.top = `${Math.random() * 100}%`;
+                            star.style.left = `${Math.random() * 100}%`;
+                            star.style.animationDelay = `${Math.random()}s`;
+                            animationBg.appendChild(star);
+                        }
+                    }
+                }
+
+                // Add rain effect on top of day or night background
+                if (condition === 'rainy') {
+                     if(isDay) animationBg.classList.add('rainy');
+                     else animationBg.classList.add('rainy-night');
+                     for (let i = 0; i < 50; i++) {
+                        const drop = document.createElement('div');
+                        drop.className = 'raindrop';
+                        drop.style.left = `${Math.random() * 100}%`;
+                        drop.style.animationDelay = `${Math.random() * 2}s`;
+                        animationBg.appendChild(drop);
+                    }
+                    // Add lightning effect for thunderstorms
+                    const lightning = document.createElement('div');
+                    lightning.className = 'lightning';
+                    animationBg.appendChild(lightning);
+                }
+            };
+
+            // --- CHATBOT & VOICE ASSISTANT ---
+            const chatOpenBtn = document.getElementById('chat-open-btn');
+            const chatCloseBtn = document.getElementById('chat-close-btn');
+            const chatPopup = document.getElementById('chat-popup');
+            const chatMessages = document.getElementById('chat-messages');
+            const chatInput = document.getElementById('chat-input');
+            const chatSendBtn = document.getElementById('chat-send-btn');
+            const micBtn = document.getElementById('mic-btn');
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            let recognition;
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.lang = 'en-US';
+                recognition.interimResults = false;
+            } else {
+                console.log("Speech Recognition not supported.");
+                micBtn.disabled = true;
+            }
+
+            const speak = (text) => {
+                speechSynthesis.cancel(); // Stop any previous speech
+                const utterance = new SpeechSynthesisUtterance(text);
+                speechSynthesis.speak(utterance);
+            };
+            
+            const addMessageToChat = (text, sender) => {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `chat ${sender === 'user' ? 'chat-end' : 'chat-start'}`;
+                const bubbleDiv = document.createElement('div');
+                bubbleDiv.className = 'chat-bubble';
+                bubbleDiv.textContent = text;
+                messageDiv.appendChild(bubbleDiv);
+                chatMessages.appendChild(messageDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            };
+
+            chatOpenBtn.addEventListener('click', () => {
+                const isNowHidden = chatPopup.classList.toggle('hidden');
+                if (!isNowHidden && !localStorage.getItem('greeted')) {
+                    const welcome = "Hello! I'm your voice-enabled weather assistant. How can I help you today?";
+                    addMessageToChat(welcome, 'bot');
+                    speak(welcome);
+                    localStorage.setItem('greeted', 'true');
+                }
+            });
+
+            chatCloseBtn.addEventListener('click', () => chatPopup.classList.add('hidden'));
+
+            // --- CORE APP LOGIC (WITH VOICE INTEGRATION) ---
+            const statusDiv = document.getElementById('status');
+            const mainContentDiv = document.getElementById('main-content');
+            const locationDisplayContainer = document.getElementById('location-display-container');
+            const locationDisplay = document.getElementById('location-display');
+            const manualLocationInputDiv = document.getElementById('manual-location-input');
+            const cityInput = document.getElementById('city-input');
+            const setLocationBtn = document.getElementById('set-location-btn');
+            const changeLocationBtn = document.getElementById('change-location-btn');
+            const dateSectionDiv = document.getElementById('date-section');
+            const eventDateInput = document.getElementById('event-date');
+            const resultsSectionDiv = document.getElementById('results-section');
+            const resultsText = document.getElementById('results-text');
+            const resultsIcon = document.getElementById('results-icon');
+            const sunTimesSection = document.getElementById('sun-times-section');
+            const sunriseTimeSpan = document.getElementById('sunrise-time');
+            const sunsetTimeSpan = document.getElementById('sunset-time');
+            
+            let userLocation = null;
+            const validCities = ['New York', 'London', 'Tokyo', 'Sydney', 'Cairo', 'Hyderabad', 'Paris', 'Moscow', 'Beijing', 'Rio de Janeiro', 'Dubai', 'Singapore', 'Toronto', 'Mumbai', 'Mexico City'];
+
+            const getSunTimesFromAPI = async (city) => {
+                try {
+                    const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`);
+                    const geoData = await geoResponse.json();
+                    if (!geoData.results) throw new Error('City not found');
+                    const { latitude, longitude } = geoData.results[0];
+                    const sunResponse = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=sunrise,sunset&timezone=auto`);
+                    const sunData = await sunResponse.json();
+                    if (!sunData.daily || !sunData.daily.sunrise || !sunData.daily.sunset || sunData.daily.sunrise.length === 0) throw new Error("Invalid sun data");
+                    return { sunrise: sunData.daily.sunrise[0], sunset: sunData.daily.sunset[0] };
+                } catch (error) {
+                    console.error("Failed to fetch sun times:", error);
+                    return { sunrise: null, sunset: null };
+                }
+            };
+            
+            const getRainPredictionFromServer = async (location, dateString) => {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/weather?city=${encodeURIComponent(location)}&date=${dateString}`);
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.error || 'Server responded with an error');
+                    }
+                    return await response.json();
+                } catch (error) {
+                    console.error("Failed to fetch prediction:", error);
+                    return { probability: -1, condition: 'error', message: error.message };
+                }
+            };
+
+            const updateLocation = async (city) => {
+                userLocation = city;
+                locationDisplay.textContent = `Your Location: ${userLocation}`;
+                statusDiv.textContent = 'Fetching sunrise/sunset times...';
+                const sunTimes = await getSunTimesFromAPI(city);
+                currentSunTimes = sunTimes;
+                if (sunTimes.sunrise && sunTimes.sunset) {
+                    sunriseTimeSpan.textContent = new Date(sunTimes.sunrise).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    sunsetTimeSpan.textContent = new Date(sunTimes.sunset).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                } else {
+                     sunriseTimeSpan.textContent = "N/A";
+                     sunsetTimeSpan.textContent = "N/A";
+                }
+                statusDiv.classList.add('hidden');
+                mainContentDiv.classList.remove('hidden');
+                locationDisplayContainer.classList.remove('hidden');
+                sunTimesSection.classList.remove('hidden');
+                dateSectionDiv.classList.remove('hidden');
+                manualLocationInputDiv.classList.add('hidden');
+                setTodayAsMinDate();
+                setWeatherAnimation('sunny'); 
+            };
+            
+            const setTodayAsMinDate = () => { const today = new Date().toISOString().split('T')[0]; eventDateInput.min = today; };
+            
+            const updateUIWithResults = (data) => {
+                resultsSectionDiv.classList.remove('hidden');
+                if (data.probability === -1) {
+                     resultsText.textContent = `Error: ${data.message}`;
+                     resultsText.className = 'text-2xl font-semibold text-gray-500';
+                     resultsIcon.textContent = '⚠️';
+                     return;
+                }
+                let icon, color;
+                if (data.condition === 'rainy') { icon = '☔'; color = 'text-error'; }
+                else if (data.condition === 'cloudy') { icon = '🌧️'; color = 'text-warning'; }
+                else { icon = '☀️'; color = 'text-success'; }
+                resultsText.textContent = `Probability: ${data.probability.toFixed(0)}% - ${data.message}`;
+                resultsText.className = `text-2xl font-semibold ${color}`;
+                resultsIcon.textContent = icon;
+                setWeatherAnimation(data.condition);
+            };
+
+            const parseDateFromString = (text) => {
+                text = text.toLowerCase();
+                const today = new Date();
+                if (text.includes('tomorrow')) {
+                    const tomorrow = new Date(today);
+                    tomorrow.setDate(tomorrow.getDate() + 1);
+                    return tomorrow.toISOString().split('T')[0];
+                }
+                if (text.includes('today')) {
+                    return today.toISOString().split('T')[0];
+                }
+                 if (text.includes('christmas')) {
+                    return `${today.getFullYear()}-12-25`;
+                }
+                const dateMatch = text.match(/(\d{4}-\d{2}-\d{2})|(\d{1,2}\/\d{1,2}\/\d{4})/);
+                 if(dateMatch) return new Date(dateMatch[0]).toISOString().split('T')[0];
+                return null;
+            };
+
+            const processCommand = async (command) => {
+                command = command.toLowerCase();
+                addMessageToChat(command, 'user');
+                let foundCity = validCities.find(c => command.includes(c.toLowerCase()));
+                let foundDate = parseDateFromString(command);
+
+                if (foundCity && userLocation.toLowerCase() !== foundCity.toLowerCase()) {
+                    await updateLocation(foundCity);
+                } else if (foundCity === undefined) { 
+                    foundCity = userLocation; // Use current location if none is mentioned
+                }
+
+                if (foundCity && foundDate) {
+                    const prediction = await getRainPredictionFromServer(foundCity, foundDate);
+                    updateUIWithResults(prediction);
+                    const response = `I've checked the historical data for ${foundCity} on ${foundDate}. ${prediction.message}`;
+                    addMessageToChat(response, 'bot');
+                    speak(response);
+                    eventDateInput.value = foundDate;
+                } else if (foundCity) {
+                    const response = `I found the city, ${foundCity}. For which date would you like the forecast?`;
+                    addMessageToChat(response, 'bot');
+                    speak(response);
+                } else if (command.includes('hello') || command.includes('hi')) {
+                    const response = "Hello there! Ask me about the weather.";
+                    addMessageToChat(response, 'bot');
+                    speak(response);
+                } else {
+                    const response = "I'm sorry, I didn't quite understand. Please ask for the weather in a specific city and on a specific date, like 'what's the weather in Sydney tomorrow?'";
+                    addMessageToChat(response, 'bot');
+                    speak(response);
+                }
+            };
+            
+            const handleManualRequest = async () => {
+                if (eventDateInput.value && userLocation) {
+                    const prediction = await getRainPredictionFromServer(userLocation, eventDateInput.value);
+                    updateUIWithResults(prediction);
+                }
+            };
+            
+            chatSendBtn.addEventListener('click', () => { if (chatInput.value) { processCommand(chatInput.value); chatInput.value = ''; } });
+            chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter' && chatInput.value) { processCommand(chatInput.value); chatInput.value = ''; } });
+
+            if (recognition) {
+                micBtn.addEventListener('click', () => { recognition.start(); });
+                recognition.onstart = () => { micBtn.classList.add('listening', 'btn-error'); };
+                recognition.onresult = (event) => { const transcript = event.results[0][0].transcript; processCommand(transcript); };
+                recognition.onerror = (event) => { console.error("Speech recognition error:", event.error); addMessageToChat(`Error with speech recognition: ${event.error}`, 'bot'); };
+                recognition.onend = () => { micBtn.classList.remove('listening', 'btn-error'); };
+            }
+
+            setLocationBtn.addEventListener('click', () => { 
+                const city = cityInput.value.trim(); 
+                if (!city) return; 
+                const cityKey = validCities.find(loc => loc.toLowerCase() === city.toLowerCase()); 
+                if (cityKey) { 
+                    updateLocation(cityKey); 
+                } else { 
+                    resultsSectionDiv.classList.remove('hidden'); 
+                    resultsText.textContent = `Sorry, no data for "${city}". Try one of the supported cities.`; 
+                    resultsText.className = 'text-2xl font-semibold text-base-content/70'; 
+                    resultsIcon.textContent = ''; 
+                } 
+            });
+
+            changeLocationBtn.addEventListener('click', () => {
+                locationDisplayContainer.classList.add('hidden');
+                sunTimesSection.classList.add('hidden');
+                dateSectionDiv.classList.add('hidden');
+                resultsSectionDiv.classList.add('hidden');
+                manualLocationInputDiv.classList.remove('hidden');
+                cityInput.focus();
+            });
+
+            eventDateInput.addEventListener('change', handleManualRequest);
+            
+            // Initialize the app
+            const initialCity = 'Hyderabad';
+            statusDiv.textContent = `Loading weather data for ${initialCity}...`;
+            updateLocation(initialCity);
+        });
+    </script>
+</body>
+</html>
